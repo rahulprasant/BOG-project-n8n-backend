@@ -3,13 +3,25 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Smart Surveillance System API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: frames
+    description: Frame operations
+  - name: detections
+    description: Detection operations
+  - name: alerts
+    description: Alert operations
+  - name: search
+    description: Search operations
+  - name: upload
+    description: Upload operations
+  - name: stats
+    description: Statistics operations
 paths:
   /healthz:
     get:
@@ -24,6 +36,240 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /frames:
+    get:
+      operationId: getFrames
+      tags: [frames]
+      summary: Get all processed frames
+      description: Returns all processed frames with their detections
+      parameters:
+        - name: videoId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of frames
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrameListResponse"
+
+  /frames/{id}:
+    get:
+      operationId: getFrame
+      tags: [frames]
+      summary: Get a single frame
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Frame detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Frame"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /detections:
+    get:
+      operationId: getDetections
+      tags: [detections]
+      summary: Get all detections history
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+        - name: threatLevel
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [low, medium, high]
+      responses:
+        "200":
+          description: List of detections
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectionListResponse"
+
+  /alerts:
+    get:
+      operationId: getAlerts
+      tags: [alerts]
+      summary: Get all alerts
+      description: Returns all detected threats and alerts
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+        - name: resolved
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of alerts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertListResponse"
+
+  /alerts/{id}/resolve:
+    patch:
+      operationId: resolveAlert
+      tags: [alerts]
+      summary: Resolve an alert
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Alert resolved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /search:
+    get:
+      operationId: searchDetections
+      tags: [search]
+      summary: Search detections
+      description: Search frames and detections by keyword
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            description: Search query (e.g., "person in red shirt", "fight", "suspicious activity")
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResultListResponse"
+
+  /videos:
+    get:
+      operationId: getVideos
+      tags: [upload]
+      summary: Get all uploaded videos
+      responses:
+        "200":
+          description: List of videos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoListResponse"
+
+  /videos/{id}/process:
+    post:
+      operationId: processVideo
+      tags: [upload]
+      summary: Trigger video processing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Processing started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Video"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [stats]
+      summary: Get surveillance statistics
+      description: Returns summary stats for the dashboard
+      responses:
+        "200":
+          description: Statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stats"
+
+  /stats/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [stats]
+      summary: Get recent detection activity
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectionListResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +280,274 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Frame:
+      type: object
+      properties:
+        id:
+          type: integer
+        videoId:
+          type: integer
+        imageUrl:
+          type: string
+        imageBase64:
+          type: ["string", "null"]
+        timestampSeconds:
+          type: number
+        detections:
+          type: array
+          items:
+            $ref: "#/components/schemas/Detection"
+        threatLevel:
+          type: string
+          enum: [low, medium, high]
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - videoId
+        - imageUrl
+        - imageBase64
+        - timestampSeconds
+        - detections
+        - threatLevel
+        - description
+        - createdAt
+
+    Detection:
+      type: object
+      properties:
+        id:
+          type: integer
+        frameId:
+          type: integer
+        label:
+          type: string
+        action:
+          type: string
+        clothingColor:
+          type: ["string", "null"]
+        confidence:
+          type: number
+        threatLevel:
+          type: string
+          enum: [low, medium, high]
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - frameId
+        - label
+        - action
+        - clothingColor
+        - confidence
+        - threatLevel
+        - description
+        - createdAt
+
+    Alert:
+      type: object
+      properties:
+        id:
+          type: integer
+        frameId:
+          type: integer
+        detectionId:
+          type: ["integer", "null"]
+        threatLevel:
+          type: string
+          enum: [medium, high]
+        message:
+          type: string
+        imageUrl:
+          type: string
+        resolved:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - frameId
+        - detectionId
+        - threatLevel
+        - message
+        - imageUrl
+        - resolved
+        - createdAt
+
+    Video:
+      type: object
+      properties:
+        id:
+          type: integer
+        filename:
+          type: string
+        originalName:
+          type: string
+        status:
+          type: string
+          enum: [uploaded, processing, completed, failed]
+        frameCount:
+          type: ["integer", "null"]
+        uploadedAt:
+          type: string
+          format: date-time
+        processedAt:
+          type: ["string", "null"]
+      required:
+        - id
+        - filename
+        - originalName
+        - status
+        - frameCount
+        - uploadedAt
+        - processedAt
+
+    SearchResult:
+      type: object
+      properties:
+        frameId:
+          type: integer
+        imageUrl:
+          type: string
+        description:
+          type: string
+        threatLevel:
+          type: string
+          enum: [low, medium, high]
+        matchedTerms:
+          type: array
+          items:
+            type: string
+        detections:
+          type: array
+          items:
+            $ref: "#/components/schemas/Detection"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - frameId
+        - imageUrl
+        - description
+        - threatLevel
+        - matchedTerms
+        - detections
+        - createdAt
+
+    Stats:
+      type: object
+      properties:
+        totalVideos:
+          type: integer
+        totalFrames:
+          type: integer
+        totalDetections:
+          type: integer
+        totalAlerts:
+          type: integer
+        unresolvedAlerts:
+          type: integer
+        threatBreakdown:
+          type: object
+          properties:
+            low:
+              type: integer
+            medium:
+              type: integer
+            high:
+              type: integer
+          required: [low, medium, high]
+        recentThreatLevel:
+          type: string
+          enum: [normal, medium, high]
+      required:
+        - totalVideos
+        - totalFrames
+        - totalDetections
+        - totalAlerts
+        - unresolvedAlerts
+        - threatBreakdown
+        - recentThreatLevel
+
+    FrameListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Frame"
+        total:
+          type: integer
+      required:
+        - items
+        - total
+
+    DetectionListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Detection"
+        total:
+          type: integer
+      required:
+        - items
+        - total
+
+    AlertListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alert"
+        total:
+          type: integer
+      required:
+        - items
+        - total
+
+    VideoListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Video"
+        total:
+          type: integer
+      required:
+        - items
+        - total
+
+    SearchResultListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchResult"
+        total:
+          type: integer
+        query:
+          type: string
+      required:
+        - items
+        - total
+        - query
