@@ -110,6 +110,8 @@ export const SearchResultThreatLevel = {
 export interface SearchResult {
   frameId: number;
   imageUrl: string;
+  /** @nullable */
+  imageBase64: string | null;
   description: string;
   threatLevel: SearchResultThreatLevel;
   matchedTerms: string[];
